@@ -1,4 +1,6 @@
 <script setup>
+import { computed, reactive } from 'vue'
+
 const platforms = [
   { id: 'wechat', name: '公众号', note: '适合长文、结构清晰、正式表达' },
   { id: 'zhihu', name: '知乎', note: '适合观点讨论、逻辑分析、问答语气' },
@@ -7,6 +9,33 @@ const platforms = [
 ]
 
 const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回传']
+
+const sourceContent = reactive({
+  title: '如何把一篇内容高效分发到多个平台',
+  body: `很多创作者会把同一篇内容发布到公众号、知乎、B站和小红书，但每个平台的表达方式、标题习惯、标签规则都不一样。
+
+这个工具希望让用户只写一份原始内容，再由系统自动适配不同平台的风格，最后统一完成发布。`,
+  tagsText: '内容创作, 效率工具, 多平台发布',
+})
+
+const tagList = computed(() =>
+  sourceContent.tagsText
+    .split(/[,，]/)
+    .map((tag) => tag.trim())
+    .filter(Boolean),
+)
+
+const bodyLength = computed(() => sourceContent.body.trim().length)
+
+const previewSummary = computed(() => {
+  const cleanBody = sourceContent.body.trim()
+
+  if (!cleanBody) {
+    return '这里会实时显示你输入的正文摘要。'
+  }
+
+  return cleanBody.length > 80 ? `${cleanBody.slice(0, 80)}...` : cleanBody
+})
 </script>
 
 <template>
@@ -31,22 +60,29 @@ const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回
 
         <label class="field">
           <span>标题</span>
-          <input type="text" value="如何把一篇内容高效分发到多个平台" />
+          <input v-model="sourceContent.title" type="text" />
         </label>
 
         <label class="field">
           <span>正文</span>
-          <textarea rows="12">
-很多创作者会把同一篇内容发布到公众号、知乎、B站和小红书，但每个平台的表达方式、标题习惯、标签规则都不一样。
-
-这个工具希望让用户只写一份原始内容，再由系统自动适配不同平台的风格，最后统一完成发布。</textarea
-          >
+          <textarea v-model="sourceContent.body" rows="12"></textarea>
         </label>
 
         <label class="field">
           <span>标签</span>
-          <input type="text" value="内容创作, 效率工具, 多平台发布" />
+          <input v-model="sourceContent.tagsText" type="text" />
         </label>
+
+        <dl class="editor-stats">
+          <div>
+            <dt>正文字数</dt>
+            <dd>{{ bodyLength }}</dd>
+          </div>
+          <div>
+            <dt>标签数量</dt>
+            <dd>{{ tagList.length }}</dd>
+          </div>
+        </dl>
       </section>
 
       <aside class="side-column">
@@ -96,10 +132,11 @@ const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回
             <strong>{{ platform.name }}</strong>
             <span>预览</span>
           </div>
-          <h3>适配后的标题会显示在这里</h3>
-          <p>
-            后续我们会在这里根据平台规则生成不同版本的正文，比如公众号偏结构化，知乎偏论证，小红书偏短句和标签。
-          </p>
+          <h3>{{ sourceContent.title || '请输入标题' }}</h3>
+          <p>{{ previewSummary }}</p>
+          <div class="tag-row" v-if="tagList.length">
+            <span v-for="tag in tagList" :key="`${platform.id}-${tag}`">#{{ tag }}</span>
+          </div>
         </article>
       </div>
     </section>
@@ -253,6 +290,32 @@ const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回
   resize: vertical;
 }
 
+.editor-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+}
+
+.editor-stats div {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  background: #f8fafc;
+}
+
+.editor-stats dt {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.editor-stats dd {
+  margin: 4px 0 0;
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+}
+
 .platform-list,
 .publish-steps,
 .preview-grid {
@@ -324,6 +387,22 @@ const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回
 
 .preview-card p {
   margin: 10px 0 0;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tag-row span {
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #1d4ed8;
+  background: #dbeafe;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 @media (max-width: 900px) {
