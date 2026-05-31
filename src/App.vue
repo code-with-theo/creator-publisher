@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { adaptContent } from './utils/contentAdapter'
 
 const platforms = [
   { id: 'wechat', name: '公众号', note: '适合长文、结构清晰、正式表达' },
@@ -13,11 +14,16 @@ const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回
 const selectedPlatformIds = ref(platforms.map((platform) => platform.id))
 
 const sourceContent = reactive({
-  title: '如何把一篇内容高效分发到多个平台',
-  body: `很多创作者会把同一篇内容发布到公众号、知乎、B站和小红书，但每个平台的表达方式、标题习惯、标签规则都不一样。
+  title: '我的一天',
+  body: `# 早上
+我吃了一碗面
 
-这个工具希望让用户只写一份原始内容，再由系统自动适配不同平台的风格，最后统一完成发布。`,
-  tagsText: '内容创作, 效率工具, 多平台发布',
+# 中午
+我吃了一碗饭
+
+# 晚上
+我吃了一碗饺子`,
+  tagsText: '',
 })
 
 const tagList = computed(() =>
@@ -33,15 +39,19 @@ const selectedPlatforms = computed(() =>
   platforms.filter((platform) => selectedPlatformIds.value.includes(platform.id)),
 )
 
-const previewSummary = computed(() => {
-  const cleanBody = sourceContent.body.trim()
-
-  if (!cleanBody) {
-    return '这里会实时显示你输入的正文摘要。'
-  }
-
-  return cleanBody.length > 80 ? `${cleanBody.slice(0, 80)}...` : cleanBody
-})
+const adaptedPreviews = computed(() =>
+  selectedPlatforms.value.map((platform) => ({
+    platform,
+    content: adaptContent(
+      {
+        title: sourceContent.title,
+        body: sourceContent.body,
+        tags: tagList.value,
+      },
+      platform,
+    ),
+  })),
+)
 </script>
 
 <template>
@@ -70,8 +80,12 @@ const previewSummary = computed(() => {
         </label>
 
         <label class="field">
-          <span>正文</span>
-          <textarea v-model="sourceContent.body" rows="12"></textarea>
+          <span>正文（Markdown）</span>
+          <textarea
+            v-model="sourceContent.body"
+            rows="12"
+            placeholder="# 小标题&#10;这里输入正文段落"
+          ></textarea>
         </label>
 
         <label class="field">
@@ -145,28 +159,71 @@ const previewSummary = computed(() => {
           <p class="eyebrow">Step 3</p>
           <h2 id="preview-title">平台预览</h2>
         </div>
-        <span class="status-pill">{{ selectedPlatforms.length }} 个预览</span>
+        <span class="status-pill">{{ adaptedPreviews.length }} 个预览</span>
       </div>
 
       <div
-        v-if="selectedPlatforms.length"
+        v-if="adaptedPreviews.length"
         class="preview-grid"
-        :style="{ '--preview-column-count': selectedPlatforms.length }"
+        :style="{ '--preview-column-count': adaptedPreviews.length }"
       >
         <article
-          v-for="platform in selectedPlatforms"
-          :key="`${platform.id}-preview`"
+          v-for="{ content } in adaptedPreviews"
+          :key="`${content.platformId}-preview`"
           class="preview-card"
         >
           <div class="preview-card__header">
-            <strong>{{ platform.name }}</strong>
-            <span>预览</span>
+            <strong>{{ content.platformName }}</strong>
+            <span v-if="content.category">{{ content.category }}</span>
+            <span v-else>预览</span>
           </div>
-          <h3>{{ sourceContent.title || '请输入标题' }}</h3>
-          <p>{{ previewSummary }}</p>
-          <div class="tag-row" v-if="tagList.length">
-            <span v-for="tag in tagList" :key="`${platform.id}-${tag}`">#{{ tag }}</span>
+
+          <h3>{{ content.title }}</h3>
+          <p v-if="content.description" class="preview-description">
+            简介：{{ content.description }}
+          </p>
+
+          <div class="preview-body">
+            <template v-for="(block, index) in content.blocks" :key="`${content.platformId}-${index}`">
+              <h4 v-if="block.type === 'heading'">{{ block.text }}</h4>
+              <p v-else-if="block.type === 'paragraph'">{{ block.text }}</p>
+              <blockquote v-else-if="block.type === 'quote'">{{ block.text }}</blockquote>
+              <ul v-else-if="block.type === 'list'">
+                <li
+                  v-for="item in block.items"
+                  :key="`${content.platformId}-${index}-${item}`"
+                >
+                  {{ item }}
+                </li>
+              </ul>
+            </template>
           </div>
+
+          <div class="tag-row" v-if="content.topics.length || content.tags.length">
+            <span
+              v-for="tag in content.topics.length ? content.topics : content.tags.map((tag) => `#${tag}`)"
+              :key="`${content.platformId}-${tag}`"
+            >
+              {{ tag }}
+            </span>
+          </div>
+
+          <dl class="preview-stats">
+            <div>
+              <dt>字数</dt>
+              <dd>{{ content.stats.characterCount }}</dd>
+            </div>
+            <div>
+              <dt>标签</dt>
+              <dd>{{ content.stats.tagCount }}</dd>
+            </div>
+          </dl>
+
+          <ul v-if="content.warnings.length" class="warning-list">
+            <li v-for="warning in content.warnings" :key="`${content.platformId}-${warning}`">
+              {{ warning }}
+            </li>
+          </ul>
         </article>
       </div>
       <p v-else class="empty-state">请选择至少一个目标平台，平台预览会显示在这里。</p>
@@ -442,8 +499,46 @@ const previewSummary = computed(() => {
   line-height: 1.35;
 }
 
-.preview-card p {
+.preview-card p,
+.preview-body blockquote,
+.preview-body li {
   margin: 10px 0 0;
+}
+
+.preview-description {
+  border-left: 3px solid #93c5fd;
+  padding-left: 10px;
+}
+
+.preview-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.preview-body h4 {
+  margin: 4px 0 0;
+  color: #0f172a;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.preview-body p,
+.preview-body blockquote {
+  margin: 0;
+}
+
+.preview-body blockquote {
+  border-left: 3px solid #cbd5e1;
+  padding-left: 10px;
+  color: #475569;
+}
+
+.preview-body ul {
+  margin: 0;
+  padding-left: 20px;
+  color: #475569;
+  line-height: 1.6;
 }
 
 .empty-state {
@@ -470,6 +565,40 @@ const previewSummary = computed(() => {
   background: #dbeafe;
   font-size: 13px;
   font-weight: 700;
+}
+
+.preview-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.preview-stats div {
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #eef2ff;
+}
+
+.preview-stats dt {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.preview-stats dd {
+  margin: 2px 0 0;
+  color: #1e293b;
+  font-weight: 800;
+}
+
+.warning-list {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding-left: 18px;
+  color: #b45309;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 @media (max-width: 900px) {
