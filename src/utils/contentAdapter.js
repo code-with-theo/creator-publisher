@@ -21,8 +21,6 @@ const PLATFORM_RULES = {
 
 export function adaptContent(sourceContent, platform) {
   const normalized = normalizeContent(sourceContent)
-  const platformId = platform.id
-
   const adapters = {
     wechat: adaptForWechat,
     zhihu: adaptForZhihu,
@@ -30,7 +28,7 @@ export function adaptContent(sourceContent, platform) {
     rednote: adaptForRednote,
   }
 
-  const adapter = adapters[platformId] || adaptForGenericPlatform
+  const adapter = adapters[platform.id] || adaptForGenericPlatform
   return adapter(normalized, platform)
 }
 
@@ -43,28 +41,19 @@ export function parseMarkdown(markdown) {
 
   const flushParagraph = () => {
     if (!paragraphLines.length) return
-    blocks.push({
-      type: 'paragraph',
-      text: paragraphLines.join(' ').trim(),
-    })
+    blocks.push({ type: 'paragraph', text: paragraphLines.join(' ').trim() })
     paragraphLines = []
   }
 
   const flushList = () => {
     if (!listItems.length) return
-    blocks.push({
-      type: 'list',
-      items: listItems,
-    })
+    blocks.push({ type: 'list', items: listItems })
     listItems = []
   }
 
   const flushQuote = () => {
     if (!quoteLines.length) return
-    blocks.push({
-      type: 'quote',
-      text: quoteLines.join(' ').trim(),
-    })
+    blocks.push({ type: 'quote', text: quoteLines.join(' ').trim() })
     quoteLines = []
   }
 
@@ -85,11 +74,7 @@ export function parseMarkdown(markdown) {
     const headingMatch = trimmed.match(/^(#{1,6})\s*(.+)$/)
     if (headingMatch) {
       flushLooseBlocks()
-      blocks.push({
-        type: 'heading',
-        level: headingMatch[1].length,
-        text: headingMatch[2].trim(),
-      })
+      blocks.push({ type: 'heading', level: headingMatch[1].length, text: headingMatch[2].trim() })
       return
     }
 
@@ -136,30 +121,19 @@ function normalizeContent(sourceContent) {
 
 function buildSections(blocks) {
   const sections = []
-  let currentSection = {
-    heading: '',
-    blocks: [],
-  }
+  let currentSection = { heading: '', blocks: [] }
 
   blocks.forEach((block) => {
     if (block.type === 'heading') {
-      if (currentSection.heading || currentSection.blocks.length) {
-        sections.push(currentSection)
-      }
-      currentSection = {
-        heading: block.text,
-        blocks: [],
-      }
+      if (currentSection.heading || currentSection.blocks.length) sections.push(currentSection)
+      currentSection = { heading: block.text, blocks: [] }
       return
     }
 
     currentSection.blocks.push(block)
   })
 
-  if (currentSection.heading || currentSection.blocks.length) {
-    sections.push(currentSection)
-  }
-
+  if (currentSection.heading || currentSection.blocks.length) sections.push(currentSection)
   return sections
 }
 
@@ -170,7 +144,6 @@ function adaptForWechat(content, platform) {
 
   return withCommonFields({
     platform,
-    content,
     title: content.title,
     blocks,
     tags,
@@ -182,18 +155,13 @@ function adaptForWechat(content, platform) {
 function adaptForZhihu(content, platform) {
   const tags = limitTags(content.tags, getTagLimit(platform.id))
   const intro = buildZhihuIntro(content)
-  const blocks = [
-    {
-      type: 'paragraph',
-      text: intro,
-    },
-    ...normalizeHeadingLevels(content.blocks, 2),
-  ].filter((block) => block.text || block.items?.length)
+  const blocks = [{ type: 'paragraph', text: intro }, ...normalizeHeadingLevels(content.blocks, 2)].filter(
+    (block) => block.text || block.items?.length,
+  )
   const stats = buildStats(blocks, tags)
 
   return withCommonFields({
     platform,
-    content,
     title: toQuestionTitle(content.title),
     blocks,
     tags,
@@ -209,7 +177,6 @@ function adaptForBilibili(content, platform) {
 
   return withCommonFields({
     platform,
-    content,
     title: toCasualTitle(content.title),
     description: buildBilibiliDescription(content),
     category: inferBilibiliCategory(content),
@@ -227,7 +194,6 @@ function adaptForRednote(content, platform) {
 
   return withCommonFields({
     platform,
-    content,
     title: toShortTitle(content.title),
     blocks,
     tags,
@@ -244,7 +210,6 @@ function adaptForGenericPlatform(content, platform) {
 
   return withCommonFields({
     platform,
-    content,
     title: content.title,
     blocks,
     tags,
@@ -276,9 +241,7 @@ function buildZhihuIntro(content) {
   }
 
   const firstSentence = getFirstSentence(content.plainText)
-  if (firstSentence) {
-    return `先说结论：${firstSentence}`
-  }
+  if (firstSentence) return `先说结论：${firstSentence}`
 
   return '先说结论：这篇内容需要围绕问题补充更多背景、过程和判断。'
 }
@@ -287,37 +250,23 @@ function buildBilibiliDescription(content) {
   const headings = getSectionHeadings(content)
 
   if (headings.length) {
-    return `这条内容围绕「${content.title}」展开，主要包括${headings.slice(0, 4).join('、')}。`
+    return `这条内容围绕《${content.title}》展开，主要包括${headings.slice(0, 4).join('、')}。`
   }
 
   const summary = getFirstSentence(content.plainText)
-  return summary ? `这条内容聊聊「${content.title}」：${summary}` : `这条内容聊聊「${content.title}」。`
+  return summary ? `这条内容聊聊《${content.title}》：${summary}` : `这条内容聊聊《${content.title}》。`
 }
 
 function buildCompactSectionBlocks(content) {
-  if (!content.sections.length) {
-    return content.blocks.filter((block) => block.type !== 'heading')
-  }
+  if (!content.sections.length) return content.blocks.filter((block) => block.type !== 'heading')
 
   return content.sections.flatMap((section) => {
     if (!section.heading) return section.blocks
 
     const sectionText = blocksToPlainText(section.blocks)
-    if (!sectionText) {
-      return [
-        {
-          type: 'paragraph',
-          text: section.heading,
-        },
-      ]
-    }
+    if (!sectionText) return [{ type: 'paragraph', text: section.heading }]
 
-    return [
-      {
-        type: 'paragraph',
-        text: `${section.heading}：${sectionText}`,
-      },
-    ]
+    return [{ type: 'paragraph', text: `${section.heading}：${sectionText}` }]
   })
 }
 
@@ -325,7 +274,7 @@ function buildShortSentenceBlocks(content) {
   const sectionBlocks = buildCompactSectionBlocks(content)
   const sentences = sectionBlocks
     .flatMap((block) => blockToSentences(block))
-    .map((sentence) => sentence.replace(/[。.!！?？]+$/g, '').trim())
+    .map((sentence) => sentence.replace(/[。！？!?；;]+$/g, '').trim())
     .filter(Boolean)
 
   return sentences.slice(0, 8).map((sentence) => ({
@@ -335,32 +284,22 @@ function buildShortSentenceBlocks(content) {
 }
 
 function blockToSentences(block) {
-  if (block.type === 'list') {
-    return block.items
-  }
+  if (block.type === 'list') return block.items
 
-  const text = block.text || ''
-  return text
+  return (block.text || '')
     .split(/(?<=[。！？!?])\s*/)
     .map((sentence) => sentence.trim())
     .filter(Boolean)
 }
 
 function normalizeHeadingLevels(blocks, level) {
-  return blocks.map((block) =>
-    block.type === 'heading'
-      ? {
-        ...block,
-        level,
-      }
-      : block,
-  )
+  return blocks.map((block) => (block.type === 'heading' ? { ...block, level } : block))
 }
 
 function blocksToPlainText(blocks) {
   return blocks
     .map((block) => {
-      if (block.type === 'list') return block.items.join('，')
+      if (block.type === 'list') return block.items.join('；')
       return block.text || ''
     })
     .filter(Boolean)
@@ -379,22 +318,15 @@ function getFirstSentence(text) {
 function toQuestionTitle(title) {
   const cleanTitle = title.trim()
   if (/[？?]$/.test(cleanTitle)) return cleanTitle
-  if (/^(如何|为什么|怎么|怎样|是否|能不能|要不要)/.test(cleanTitle)) {
-    return `${cleanTitle}？`
-  }
+  if (/^(如何|为什么|怎么|怎样|是否|能不能|要不要)/.test(cleanTitle)) return `${cleanTitle}？`
   return `${cleanTitle}是怎样的？`
 }
 
 function toCasualTitle(title) {
   const cleanTitle = title.trim()
 
-  if (cleanTitle.includes('如何')) {
-    return cleanTitle.replace('如何', '怎么')
-  }
-
-  if (cleanTitle.length <= 10) {
-    return `记录一下：${cleanTitle}`
-  }
+  if (cleanTitle.includes('如何')) return cleanTitle.replace('如何', '怎么')
+  if (cleanTitle.length <= 10) return `记录一下：${cleanTitle}`
 
   return `聊聊：${cleanTitle.slice(0, 24)}${cleanTitle.length > 24 ? '...' : ''}`
 }
@@ -413,10 +345,8 @@ function inferBilibiliCategory(content) {
 }
 
 function buildStats(blocks, tags) {
-  const characterCount = blocksToPlainText(blocks).replace(/\s/g, '').length
-
   return {
-    characterCount,
+    characterCount: blocksToPlainText(blocks).replace(/\s/g, '').length,
     tagCount: tags.length,
     blockCount: blocks.length,
   }

@@ -53,7 +53,7 @@ defineProps({
           <span
             v-for="tag in content.topics.length
               ? content.topics
-              : content.tags.map((tag) => `#${tag}`)"
+              : content.tags.map((item) => `#${item}`)"
             :key="`${content.platformId}-${tag}`"
           >
             {{ tag }}
