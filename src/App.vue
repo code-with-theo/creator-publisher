@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
 const platforms = [
   { id: 'wechat', name: '公众号', note: '适合长文、结构清晰、正式表达' },
@@ -9,6 +9,8 @@ const platforms = [
 ]
 
 const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回传']
+
+const selectedPlatformIds = ref(platforms.map((platform) => platform.id))
 
 const sourceContent = reactive({
   title: '如何把一篇内容高效分发到多个平台',
@@ -26,6 +28,10 @@ const tagList = computed(() =>
 )
 
 const bodyLength = computed(() => sourceContent.body.trim().length)
+
+const selectedPlatforms = computed(() =>
+  platforms.filter((platform) => selectedPlatformIds.value.includes(platform.id)),
+)
 
 const previewSummary = computed(() => {
   const cleanBody = sourceContent.body.trim()
@@ -92,12 +98,28 @@ const previewSummary = computed(() => {
               <p class="eyebrow">Step 2</p>
               <h2 id="platform-title">目标平台</h2>
             </div>
+            <span class="status-pill">已选 {{ selectedPlatforms.length }}</span>
           </div>
 
           <div class="platform-list">
-            <article v-for="platform in platforms" :key="platform.id" class="platform-card">
-              <strong>{{ platform.name }}</strong>
-              <span>{{ platform.note }}</span>
+            <article
+              v-for="platform in platforms"
+              :key="platform.id"
+              class="platform-card"
+              :class="{ 'platform-card--selected': selectedPlatformIds.includes(platform.id) }"
+            >
+              <label class="platform-choice">
+                <input
+                  v-model="selectedPlatformIds"
+                  class="platform-check"
+                  type="checkbox"
+                  :value="platform.id"
+                />
+                <span class="platform-copy">
+                  <strong>{{ platform.name }}</strong>
+                  <span>{{ platform.note }}</span>
+                </span>
+              </label>
             </article>
           </div>
         </section>
@@ -123,11 +145,19 @@ const previewSummary = computed(() => {
           <p class="eyebrow">Step 3</p>
           <h2 id="preview-title">平台预览</h2>
         </div>
-        <span class="status-pill">待适配</span>
+        <span class="status-pill">{{ selectedPlatforms.length }} 个预览</span>
       </div>
 
-      <div class="preview-grid">
-        <article v-for="platform in platforms" :key="`${platform.id}-preview`" class="preview-card">
+      <div
+        v-if="selectedPlatforms.length"
+        class="preview-grid"
+        :style="{ '--preview-column-count': selectedPlatforms.length }"
+      >
+        <article
+          v-for="platform in selectedPlatforms"
+          :key="`${platform.id}-preview`"
+          class="preview-card"
+        >
           <div class="preview-card__header">
             <strong>{{ platform.name }}</strong>
             <span>预览</span>
@@ -139,6 +169,7 @@ const previewSummary = computed(() => {
           </div>
         </article>
       </div>
+      <p v-else class="empty-state">请选择至少一个目标平台，平台预览会显示在这里。</p>
     </section>
   </main>
 </template>
@@ -335,11 +366,37 @@ const previewSummary = computed(() => {
   border-left: 4px solid #60a5fa;
 }
 
+.platform-card--selected {
+  border-color: #93c5fd;
+  border-left-color: #2563eb;
+  background: #eff6ff;
+}
+
 .preview-card {
   border-top: 4px solid #a78bfa;
 }
 
 .platform-card {
+  display: grid;
+  gap: 6px;
+}
+
+.platform-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.platform-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: #2563eb;
+}
+
+.platform-copy {
   display: grid;
   gap: 6px;
 }
@@ -368,7 +425,7 @@ const previewSummary = computed(() => {
 }
 
 .preview-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--preview-column-count), minmax(0, 1fr));
 }
 
 .preview-card__header {
@@ -387,6 +444,16 @@ const previewSummary = computed(() => {
 
 .preview-card p {
   margin: 10px 0 0;
+}
+
+.empty-state {
+  margin: 0;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 20px;
+  color: #64748b;
+  background: #f8fafc;
+  text-align: center;
 }
 
 .tag-row {
