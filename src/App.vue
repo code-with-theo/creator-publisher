@@ -1,14 +1,18 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import ContentEditor from './components/ContentEditor.vue'
+import MockPostDetail from './components/MockPostDetail.vue'
 import PlatformPreview from './components/PlatformPreview.vue'
 import PlatformSelector from './components/PlatformSelector.vue'
+import PublishHistory from './components/PublishHistory.vue'
+import PublishPanel from './components/PublishPanel.vue'
 import { platforms } from './data/platforms'
 import { adaptContent } from './utils/contentAdapter'
-
-const publishSteps = ['内容检查', '格式适配', '平台发布', '结果回传']
+import { deletePublishRecord, getPublishRecord, getPublishRecords } from './utils/publisher'
 
 const selectedPlatformIds = ref(platforms.map((platform) => platform.id))
+const currentHash = ref(window.location.hash)
+const publishRecords = ref([])
 
 const sourceContent = reactive({
   title: '我的一天',
@@ -20,12 +24,12 @@ const sourceContent = reactive({
 
 # 晚上
 我吃了一碗饺子`,
-  tagsText: '',
+  tagsText: '生活, 日常, 记录',
 })
 
 const tagList = computed(() =>
   sourceContent.tagsText
-    .split(/[,，]/)
+    .split(/[,，\s]+/)
     .map((tag) => tag.trim())
     .filter(Boolean),
 )
@@ -47,16 +51,57 @@ const adaptedPreviews = computed(() =>
     ),
   })),
 )
+
+const detailRecordId = computed(() => {
+  const match = currentHash.value.match(/^#\/mock\/posts\/(.+)$/)
+  return match?.[1] || ''
+})
+
+const detailRecord = computed(() => (detailRecordId.value ? getPublishRecord(detailRecordId.value) : null))
+const isDetailPage = computed(() => Boolean(detailRecordId.value))
+
+function refreshPublishRecords() {
+  publishRecords.value = getPublishRecords()
+}
+
+function handleDeleteRecord(recordId) {
+  deletePublishRecord(recordId)
+  refreshPublishRecords()
+
+  if (detailRecordId.value === recordId) {
+    window.location.hash = ''
+  }
+}
+
+function syncHash() {
+  currentHash.value = window.location.hash
+  refreshPublishRecords()
+}
+
+function scrollToPublishPanel() {
+  document.querySelector('#publish-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+onMounted(() => {
+  refreshPublishRecords()
+  window.addEventListener('hashchange', syncHash)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('hashchange', syncHash)
+})
 </script>
 
 <template>
-  <main class="app-shell">
+  <MockPostDetail v-if="isDetailPage" :record="detailRecord" />
+
+  <main v-else class="app-shell">
     <header class="topbar">
       <div>
         <p class="eyebrow">Creator Publisher</p>
         <h1>多平台内容发布工具</h1>
       </div>
-      <button class="primary-button" type="button">模拟一键发布</button>
+      <button class="primary-button" type="button" @click="scrollToPublishPanel">模拟一键发布</button>
     </header>
 
     <section class="workspace">
@@ -72,22 +117,17 @@ const adaptedPreviews = computed(() =>
           v-model:selected-platform-ids="selectedPlatformIds"
         />
 
-        <section class="panel publish-panel" aria-labelledby="publish-title">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Step 4</p>
-              <h2 id="publish-title">发布流程</h2>
-            </div>
-          </div>
-
-          <ol class="publish-steps">
-            <li v-for="step in publishSteps" :key="step">{{ step }}</li>
-          </ol>
-        </section>
+        <PublishPanel
+          id="publish-panel"
+          :adapted-previews="adaptedPreviews"
+          :recent-records="publishRecords"
+          @published="refreshPublishRecords"
+        />
       </aside>
     </section>
 
     <PlatformPreview :adapted-previews="adaptedPreviews" />
+    <PublishHistory :records="publishRecords" @delete-record="handleDeleteRecord" />
   </main>
 </template>
 
@@ -150,7 +190,7 @@ const adaptedPreviews = computed(() =>
   color: #ffffff;
   background: #2563eb;
   font-weight: 700;
-  cursor: default;
+  cursor: pointer;
   box-shadow: 0 10px 22px rgba(37, 99, 235, 0.22);
 }
 
@@ -158,44 +198,17 @@ const adaptedPreviews = computed(() =>
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .side-column {
   display: grid;
   gap: 18px;
+  align-content: start;
 }
 
-.panel {
-  border: 1px solid #d8e1ef;
-  border-radius: 8px;
-  padding: 20px;
-  background: #ffffff;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
-}
-
-.panel-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.panel h2 {
-  margin: 3px 0 0;
-  color: #0f172a;
-  font-size: 22px;
-  letter-spacing: 0;
-}
-
-.publish-steps {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding-left: 20px;
-  color: #475569;
-  line-height: 1.8;
+.history-panel {
+  margin-top: 18px;
 }
 
 @media (max-width: 900px) {

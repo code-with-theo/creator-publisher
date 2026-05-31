@@ -23,7 +23,7 @@ const bodyLength = computed(() => props.body.trim().length)
 const tagCount = computed(
   () =>
     props.tagsText
-      .split(/[,，]/)
+      .split(/[,，\s]+/)
       .map((tag) => tag.trim())
       .filter(Boolean).length,
 )
@@ -74,11 +74,17 @@ const tagCount = computed(
 
 <style scoped>
 .panel {
+  height: 100%;
   border: 1px solid #d8e1ef;
   border-radius: 8px;
   padding: 20px;
   background: #ffffff;
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+}
+
+.editor-panel {
+  display: flex;
+  flex-direction: column;
 }
 
 .panel-heading {
@@ -125,6 +131,13 @@ const tagCount = computed(
   font-weight: 700;
 }
 
+.field:has(textarea) {
+  flex: 1;
+  min-height: 320px;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+}
+
 .field input,
 .field textarea {
   width: 100%;
@@ -145,6 +158,8 @@ const tagCount = computed(
 }
 
 .field textarea {
+  height: 100%;
+  min-height: 260px;
   resize: vertical;
 }
 

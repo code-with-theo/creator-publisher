@@ -6,7 +6,6 @@
 
 ## 架构
 
-```txt
 src/
     main.js
     App.vue              # 页面总控，组织状态和布局
@@ -21,7 +20,7 @@ data/
 utils/
     contentAdapter.js    # 内容适配逻辑：同一份内容变成不同平台格式
     publisher.js         # 模拟发布逻辑
-```
+
 
 ## 步骤
 
@@ -51,4 +50,4 @@ utils/
 6. **做模拟一键发布**
     新建 `publisher.js` 和 `PublishPanel.vue`。
 
-    点击发布后模拟每个平台的发布状态：等待中、发布中、成功、失败。这里会学到异步函数 `async/await`。
+    点击发布后模拟每个平台的发布状态：等待中、发布中、成功、失败。
